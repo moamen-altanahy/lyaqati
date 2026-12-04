@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لياقتي — دراسة حالة | Lyaqati case study</title>
+<style>
+  :root{--accent:#2c6b3f;--ink:#191713;--muted:#6f6558;--line:#e8e0d2;--bg:#fbf8f2}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.7}
+  .wrap{max-width:780px;margin:0 auto;padding:22px 18px 60px}
+  .kicker{color:var(--accent);font-weight:700;font-size:13px;letter-spacing:.3px}
+  h1{font-size:27px;line-height:1.35;margin:6px 0 8px}
+  .tag{color:var(--muted);font-size:15px;margin:0 0 14px}
+  .links a{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;padding:9px 14px;border-radius:10px;font-size:13.5px;font-weight:700;margin:0 0 8px 6px}
+  .links a.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  img.shot{width:100%;border-radius:14px;border:1px solid var(--line);margin:16px 0;background:#fff}
+  h2{font-size:18px;margin:26px 0 8px}
+  p{margin:0 0 10px;font-size:14.5px}
+  ul{margin:0 0 10px;padding-inline-start:20px;font-size:14.5px}
+  li{margin-bottom:7px}
+  .nums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+  .num{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .num b{display:block;font-size:22px;color:var(--accent);line-height:1.2}
+  .num span{font-size:12.5px;color:var(--muted)}
+  .note{background:#fff;border:1px solid var(--line);border-inline-start:4px solid var(--accent);border-radius:10px;padding:12px;font-size:13.5px;color:var(--muted)}
+  .en{direction:ltr;text-align:left;border-top:2px solid var(--line);margin-top:34px;padding-top:22px;font-family:"Segoe UI",system-ui,sans-serif}
+  .en h2{font-size:17px}
+  .en .num b{font-family:"Segoe UI",system-ui,sans-serif}
+  .stack{font-size:12.5px;color:var(--muted);margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">دراسة حالة</div>
+  <h1>لياقتي</h1>
+  <p class="tag">خطة تمرين أسبوعية بتتبني من 876 تمرين حقيقي</p>
+  <div class="links">
+    <a href="https://moamen-altanahy.github.io/lyaqati/">التطبيق</a>
+    <a class="ghost" href="https://github.com/moamen-altanahy/lyaqati">الكود على GitHub</a>
+  </div>
+
+  <img class="shot" src="docs/planner.png" alt="لياقتي">
+
+  <h2>المشكلة</h2>
+  <p>برامج التمرين الجاهزة على الإنترنت مش على مقاس حد: مفيش أجهزة، ولا مستوى، ولا وقت، والأرقام فيها مكتوبة مش محسوبة.</p>
+
+  <h2>إيه اللي اتعمل فعلاً</h2>
+  <ul><li>اختيار هدف ومستوى وعدد أيام وأجهزة ووزن، والخوارزمية تختار التمارين من 876 تمرين حقيقي في free-exercise-db مع احترام المستوى والأجهزة.</li><li>التقسيم بيتحدد بعدد الأيام (3 = دفع/سحب/أرجل، 4 = علوي/سفلي مرتين، 6 = دفع/سحب/أرجل مرتين)، ومفيش جلستين متطابقتين ورا بعض.</li><li>وقت الجلسة = 5 دقايق إحماء + مجموعات × (تكرارات + راحة)، والسعرات بمعادلة MET من Compendium of Physical Activities.</li><li>الخطة بتتحفظ على السيرفر بكود من 6 حروف تفتحها بيه تاني، وقائمة انتظار حقيقية بتتحفظ في قاعدة البيانات. 10 اختبارات وحدة.</li></ul>
+
+  <h2>أرقام من التشغيل</h2>
+  <div class="nums"><div class="num"><b>876</b><span>تمرين</span></div><div class="num"><b>17</b><span>مجموعة عضلية</span></div><div class="num"><b>143</b><span>دقيقة/أسبوع</span></div><div class="num"><b>718</b><span>سعر حراري تقديري</span></div></div>
+
+  <h2>البيانات والمصدر</h2>
+  <p>free-exercise-db (github.com/yuhonas/free-exercise-db) — 876 تمرين بمستوى وأجهزة وعضلات وتعليمات، مفتوح المصدر. أرقام السعرات تقديرية بمعادلة MET، والصفحة بتقول كده.</p>
+
+  <h2>الاختبارات</h2>
+  <p>10 اختبارات وحدة + تحقق على الـ API: عدد التمارين، 4 أهداف، خطة مبتدئ 3 أيام، فتح الخطة بالكود، 404 لكود غلط، أجهزة مستحيلة مرفوضة، هدف/أيام/وزن غلط مرفوض، تعليمات حقيقية، وإيميل غلط مرفوض.</p>
+
+  <div class="note">الأرقام اللي فوق من تشغيل حقيقي على الموقع المنشور، والأوردرات/الحجوزات/الخطط اللي في الصور تجربة عملتها بنفسي مش عملاء.</div>
+  <p class="stack">GitHub Pages · Vercel serverless · PostgreSQL (Neon)</p>
+
+  <div class="en">
+    <div class="kicker">Case study</div>
+    <h1>Lyaqati</h1>
+    <p class="tag">A weekly workout that is built from 876 real exercises</p>
+    <div class="links">
+      <a href="https://moamen-altanahy.github.io/lyaqati/">Live app</a>
+      <a class="ghost" href="https://github.com/moamen-altanahy/lyaqati">Code on GitHub</a>
+    </div>
+
+    <h2>The problem</h2>
+    <p>Ready-made workout programs fit nobody: wrong equipment, wrong level, no time budget, and the numbers in them are written, not computed.</p>
+
+    <h2>What was actually built</h2>
+    <ul><li>Pick a goal, level, number of days, the equipment you own and your weight; the planner chooses from 876 real exercises in free-exercise-db, respecting level and equipment.</li><li>The split follows the day count (3 = push/pull/legs, 4 = upper/lower twice, 6 = push/pull/legs twice) and no two sessions in a row are identical.</li><li>Session length = 5 minutes of warm-up + sets × (reps + rest); calories use the MET formula from the Compendium of Physical Activities.</li><li>Plans save to the database behind a six-character code that reopens them, and the waitlist writes real signups. Ten unit tests.</li></ul>
+
+    <h2>Numbers from running it</h2>
+    <div class="nums"><div class="num"><b>876</b><span>exercises</span></div><div class="num"><b>17</b><span>muscle groups</span></div><div class="num"><b>143</b><span>min/week</span></div><div class="num"><b>718</b><span>est. kcal</span></div></div>
+
+    <h2>Data and sources</h2>
+    <p>free-exercise-db (github.com/yuhonas/free-exercise-db): 876 exercises with level, equipment, muscles and instructions, open source. Calorie figures are MET-based estimates and the page says so.</p>
+
+    <h2>Tests</h2>
+    <p>Ten unit tests plus live API checks: catalogue size, four goals, a beginner three-day plan, reopening by code, 404 for an unknown code, an impossible equipment set refused, bad goal/days/weight refused, real instructions returned, bad email refused.</p>
+
+    <div class="note">The numbers above come from running the deployed app. The orders, bookings and plans shown in the screenshots are test runs I made myself, not customers.</div>
+    <p class="stack">GitHub Pages · Vercel serverless · PostgreSQL (Neon)</p>
+  </div>
+</div>
+</body>
+</html>
