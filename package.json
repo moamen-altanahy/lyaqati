@@ -1,0 +1,15 @@
+{
+  "name": "lyaqati",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lyaqati: a fitness app landing page whose workout planner really builds a plan from 876 real exercises",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/planner.test.js",
+    "init-db": "node scripts/init-db.js",
+    "seed": "node scripts/seed.js",
+    "verify": "node scripts/verify-live.js"
+  },
+  "dependencies": { "pg": "^8.11.5" }
+}
