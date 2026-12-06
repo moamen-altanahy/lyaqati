@@ -17,7 +17,7 @@ A landing page for a fitness app whose planner actually builds a weekly workout.
 ## Data
 
 - **Exercises:** [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (`dist/exercises.json`, public domain) — **876 exercises**, each with level, equipment, primary and secondary muscles, force, mechanic, category and step-by-step instructions. Loaded into Postgres: 525 beginner, 17 muscle groups, 13 equipment kinds.
-- **Energy:** MET values from the **Compendium of Physical Activities** — resistance training 3.5, vigorous resistance 6.0, calisthenics 3.8. Calories = `MET × 3.5 × kg / 200 × minutes`. It is an estimate, and the page says so.
+- **Energy:** MET values from the **Compendium of Physical Activities** — strength exercise 3.5, vigorous strength 6.0, calisthenics 3.8. Calories = `MET × 3.5 × kg / 200 × minutes`. It is an estimate, and the page says so.
 
 ## Core logic
 
