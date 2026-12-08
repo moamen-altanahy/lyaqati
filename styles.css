@@ -157,3 +157,6 @@ input,select,textarea{width:100%;padding:11px 12px;border-radius:12px;border:1px
 .sheet{position:fixed;inset:0;background:rgba(10,25,18,.55);display:flex;align-items:flex-end;z-index:60}
 .sheet-inner{background:#fff;width:100%;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
 .sheet-inner h3{font-size:16px;margin:0 0 4px}
+
+/* Room at the end of the page so the fixed bar and the changelog pill never sit on the last line. */
+body{padding-bottom:120px}

@@ -3,57 +3,110 @@
 const crypto = require('node:crypto');
 const P = require('../lib/planner');
 const { getPool } = require('../lib/db');
+const H = require('../lib/hardening');
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type'
-};
-function send(res, status, body) {
+function send(res, status, body, extra) {
   res.statusCode = status;
-  for (const [k, v] of Object.entries(CORS)) res.setHeader(k, v);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  if (extra) for (const [k, v] of Object.entries(extra)) res.setHeader(k, v);
   res.end(JSON.stringify(body));
 }
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    let raw = '';
-    req.on('data', c => { raw += c; if (raw.length > 100000) reject(new Error('too large')); });
-    req.on('end', () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch (e) { reject(new Error('bad json')); } });
-    req.on('error', reject);
-  });
+
+// Counts and the exercise list barely change between visits, so a returning visitor
+// revalidates them instead of downloading them again.
+const CACHEABLE = 'public, max-age=60, stale-while-revalidate=300';
+function cachedJson(req, res, payload) {
+  const body = JSON.stringify(payload);
+  const tag = H.etag(body);
+  const inm = String((req.headers && (req.headers['if-none-match'] || req.headers['If-None-Match'])) || '');
+  if (inm && inm.split(',').map((x) => x.trim()).includes(tag)) {
+    res.statusCode = 304;
+    res.setHeader('ETag', tag);
+    res.setHeader('Cache-Control', CACHEABLE);
+    res.end();
+    return;
+  }
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('ETag', tag);
+  res.setHeader('Cache-Control', CACHEABLE);
+  res.end(body);
 }
 
+async function readBody(req) {
+  if (req.body && typeof req.body === 'object') return req.body;
+  const type = String((req.headers && (req.headers['content-type'] || req.headers['Content-Type'])) || '');
+  if (!/^application\/json\b/i.test(type)) {
+    const err = new Error('لازم الطلب يتبعت JSON');
+    err.status = 415;
+    throw err;
+  }
+  const raw = await H.readBodyLimited(req, H.MAX_BODY_BYTES);
+  if (!raw) return {};
+  try { return JSON.parse(raw); } catch (e) {
+    const err = new Error('JSON غير صحيح');
+    err.status = 400;
+    throw err;
+  }
+}
+
+// The exercise table only changes when it is reseeded, so a warm function keeps the
+// list for a few minutes instead of pulling 876 rows on every plan it builds.
+let exerciseCache = null;
+const EXERCISE_TTL_MS = 5 * 60 * 1000;
+
 async function loadExercises(db) {
+  if (exerciseCache && Date.now() - exerciseCache.at < EXERCISE_TTL_MS) return exerciseCache.rows.slice();
   const { rows } = await db.query('SELECT id,name,level,equipment,primary_muscles,secondary_muscles,instructions,images,category FROM exercises');
-  return rows.map(r => ({
+  const mapped = rows.map(r => ({
     id: r.id, name: r.name, level: r.level, equipment: r.equipment,
     primaryMuscles: r.primary_muscles, secondaryMuscles: r.secondary_muscles,
     instructions: r.instructions, images: r.images, category: r.category
   }));
+  exerciseCache = { at: Date.now(), rows: mapped };
+  return mapped.slice();
 }
 
 function code6() {
   return crypto.randomBytes(4).toString('hex').slice(0, 6).toUpperCase();
 }
 
+const writeLimiter = new H.WindowLimiter(12, 60 * 1000);
+const signupLimiter = new H.WindowLimiter(5, 60 * 1000);
+
 module.exports = async function handler(req, res) {
+  const rid = H.requestId(req);
+  H.applyHeaders(res, req, rid);
   if (req.method === 'OPTIONS') return send(res, 204, {});
   const url = new URL(req.url, 'http://localhost');
   const path = url.pathname.replace(/^\/api/, '').replace(/\/+$/, '') || '/';
   let db;
   try {
+    // Health answers even when the database settings are missing, so an uptime check
+    // reports on the function rather than on its pool.
+    if (path === '/health') return send(res, 200, { ok: true, app: 'lyaqati', request_id: rid });
     db = getPool();
-    if (path === '/health') return send(res, 200, { ok: true, app: 'lyaqati' });
+
+    if (req.method === 'POST') {
+      const gate = writeLimiter.check(H.clientKey(req));
+      if (!gate.ok) {
+        res.setHeader('Retry-After', String(gate.retryAfter));
+        return send(res, 429, { error: 'عدد المحاولات كبير، استنى ' + gate.retryAfter + ' ثانية وجرب تاني' });
+      }
+    }
 
     if (path === '/meta' && req.method === 'GET') {
-      const stats = await db.query('SELECT count(*)::int AS exercises, count(DISTINCT equipment)::int AS equipment_kinds FROM exercises');
-      const muscleCount = await db.query('SELECT count(DISTINCT m)::int AS muscles FROM exercises, unnest(primary_muscles) AS m');
-      const equipment = await db.query('SELECT equipment, count(*)::int AS n FROM exercises GROUP BY equipment ORDER BY n DESC');
-      const levels = await db.query('SELECT level, count(*)::int AS n FROM exercises GROUP BY level');
-      const plans = await db.query('SELECT count(*)::int AS n FROM plans');
-      const signups = await db.query('SELECT count(*)::int AS n FROM signups');
-      return send(res, 200, {
+      // Six independent counts go out together instead of one after another.
+      const [stats, muscleCount, equipment, levels, plans, signups] = await Promise.all([
+        db.query('SELECT count(*)::int AS exercises, count(DISTINCT equipment)::int AS equipment_kinds FROM exercises'),
+        db.query('SELECT count(DISTINCT m)::int AS muscles FROM exercises, unnest(primary_muscles) AS m'),
+        db.query('SELECT equipment, count(*)::int AS n FROM exercises GROUP BY equipment ORDER BY n DESC'),
+        db.query('SELECT level, count(*)::int AS n FROM exercises GROUP BY level'),
+        db.query('SELECT count(*)::int AS n FROM plans'),
+        db.query('SELECT count(*)::int AS n FROM signups'),
+      ]);
+      return cachedJson(req, res, H.pickSection({
         source: 'free-exercise-db (github.com/yuhonas/free-exercise-db), 876 exercises, public domain',
         exercises: stats.rows[0].exercises,
         muscles: muscleCount.rows[0].muscles,
@@ -62,12 +115,12 @@ module.exports = async function handler(req, res) {
         goals: Object.entries(P.GOALS).map(([id, g]) => ({ id, label: g.label, sets: g.sets, reps: g.reps, rest: g.rest })),
         plans: plans.rows[0].n,
         signups: signups.rows[0].n
-      });
+      }, url.searchParams.get('section')));
     }
 
     if (path === '/exercise' && req.method === 'GET') {
       const name = url.searchParams.get('name');
-      const { rows } = await db.query('SELECT * FROM exercises WHERE name = $1', [name]);
+      const { rows } = await db.query('SELECT name, level, equipment, force, mechanic, primary_muscles, secondary_muscles, instructions, images FROM exercises WHERE name = $1', [name]);
       if (!rows[0]) return send(res, 404, { error: 'تمرين غير موجود' });
       const e = rows[0];
       const same = await db.query('SELECT name FROM exercises WHERE $1 = ANY(primary_muscles) AND name <> $2 LIMIT 4', [e.primary_muscles[0], e.name]);
@@ -109,7 +162,14 @@ module.exports = async function handler(req, res) {
     }
 
     if (path === '/signups' && req.method === 'POST') {
+      const gate = signupLimiter.check(H.clientKey(req));
+      if (!gate.ok) {
+        res.setHeader('Retry-After', String(gate.retryAfter));
+        return send(res, 429, { error: 'عدد المحاولات كبير، استنى ' + gate.retryAfter + ' ثانية وجرب تاني' });
+      }
       const body = await readBody(req);
+      // A field nobody can see filled in is a bot, not a person.
+      if (String(body.website || '').trim()) return send(res, 400, { error: 'مش قادرين نحفظ الطلب ده' });
       const email = String(body.email || '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) return send(res, 400, { error: 'اكتب إيميل صحيح' });
       const r = await db.query('INSERT INTO signups (email, goal) VALUES ($1,$2) ON CONFLICT (email) DO NOTHING RETURNING id', [email, body.goal || null]);
@@ -119,6 +179,11 @@ module.exports = async function handler(req, res) {
 
     return send(res, 404, { error: 'not found' });
   } catch (e) {
-    return send(res, 500, { error: e.message || 'server error' });
+    const status = e.status || 500;
+    if (status === 500) {
+      console.error('[' + rid + '] ' + req.method + ' ' + (req.url || '') + ' ' + ((e && e.stack) || e));
+      return send(res, 500, { error: 'حصل خطأ في السيرفر، جرب تاني (رقم الطلب: ' + rid + ')' });
+    }
+    return send(res, status, { error: e.message });
   }
 };
