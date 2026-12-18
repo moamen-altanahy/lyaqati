@@ -26,7 +26,7 @@ await test('health answers 200 with the database check', async () => {
 });
 
 await test('status endpoint carries the CI numbers and the live check', async () => {
-  const r = await call('/api/ops/status');
+  const r = await call('ops/status');
   if (r.status !== 200 || !r.body.ci) throw new Error('shape');
   if (r.body.live.health !== 'ok') throw new Error('live ' + r.body.live.health);
 });
@@ -142,12 +142,12 @@ await test('the site root serves the page, not a 404', async () => {
 
 await test('the audit route is reachable and refuses without the key', async () => {
   // a 404 here would mean the host's router never reached the function, which is not a refusal
-  const r = await call('/api/audit');
+  const r = await call('audit');
   if (r.status !== 401) throw new Error('audit answered ' + r.status);
 });
 
 await test('the ops status route is reachable', async () => {
-  const r = await call('/api/ops/status');
+  const r = await call('ops/status');
   if (r.status !== 200) throw new Error('ops/status answered ' + r.status);
 });
 
