@@ -2,9 +2,19 @@
 // GET /status - the status page, rendered here so it answers as a page on the deployed host.
 const { render } = require('../lib/status-page');
 
+const CFG = {
+  nameEn: 'Lyaqati',
+  nameAr: 'ليّاقتي',
+  repo: 'https://github.com/moamen-altanahy/lyaqati',
+  live: 'https://lyaqati.vercel.app',
+  staging: process.env.STAGING_URL || '',
+  audit: { text: 'write rate limit on plans, a tighter one on signups, honeypot and email validation on every signup', evidence: 'https://github.com/moamen-altanahy/lyaqati/blob/main/lib/hardening.js' },
+  seedQuery: 'select count(*)::int as n from exercises',
+};
+
 module.exports = async (req, res) => {
   try {
-    const html = await render('lyaqati', 'Lyaqati', 'ليّاقتي');
+    const html = await render(CFG);
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
