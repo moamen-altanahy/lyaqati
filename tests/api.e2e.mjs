@@ -101,6 +101,21 @@ await test('an unknown route answers 404', async () => {
   if (r.status !== 404) throw new Error('status ' + r.status);
 });
 
+await test('SECURITY: the audit log records the write and refuses an outsider', async () => {
+  const created = await call('plans', { method: 'POST', body: JSON.stringify({ goal: 'muscle', level: 'beginner', days: 3, body_kg: 80 }) });
+  if (created.status !== 201) throw new Error('create answered ' + created.status);
+  const closed = await call('audit');
+  if (closed.status !== 401) throw new Error('audit without the admin key answered ' + closed.status);
+  const adminKey = process.env.ADMIN_KEY;
+  if (!adminKey) throw new Error('ADMIN_KEY is not set for this run');
+  const open = await call('audit', { headers: { 'X-Admin-Key': adminKey } });
+  if (open.status !== 200) throw new Error('audit with the key answered ' + open.status);
+  const row = (open.body.entries || []).find((e) => e.entity === 'plan' && e.entity_id === created.body.code);
+  if (!row) throw new Error('no audit row for the plan just created');
+  if (!row.request_id || !row.at) throw new Error('audit row without a request id or a timestamp');
+  console.log('SECURITY: refusal proven and audit row present');
+});
+
 await test('the write limiter answers 429 once the budget is spent', async () => {
   for (let i = 0; i < 10; i++) {
     const r = await call('plans', { method: 'POST', body: JSON.stringify({ goal: 'muscle', level: 'beginner', days: 3, body_kg: 500 }) });

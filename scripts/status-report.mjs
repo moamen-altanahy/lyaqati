@@ -13,6 +13,7 @@ const jest = readJson(arg('jest', 'test-results.json'));
 const nodeTestLog = arg('node-test-log', null);
 const load = readJson(arg('load', 'load-results.json'));
 const e2eLog = arg('e2e-log', null);
+const drill = readJson(arg('drill', 'drill.json'));
 const out = arg('out', 'src/status/status.generated.ts');
 const whatsNewPath = arg('whats-new', 'docs/whats-new.json');
 
@@ -40,6 +41,12 @@ const unit = fromNode ? fromNode.passed : (jest?.numPassedTests ?? 0);
 const unitFailed = fromNode ? fromNode.failed : (jest?.numFailedTests ?? 0);
 const total = unit + e2ePassed;
 const whatsNew = readJson(whatsNewPath)?.items ?? [];
+
+// The security row is green only when the end-to-end run proved the refusal and the audit row,
+// and the backup row only when a restore drill actually finished with ok: true.
+const restoreProven = Boolean(drill && drill.ok === true);
+const securityProven = Boolean(e2eLog && existsSync(e2eLog)
+    && /SECURITY: refusal proven and audit row present/.test(readFileSync(e2eLog, 'utf8')));
 
 const status = {
     generated: true,
@@ -69,6 +76,8 @@ const status = {
         requests: load?.requests ?? 0,
         errors: load?.errors ?? 0,
     },
+    security: { proven: securityProven },
+    restore: { proven: restoreProven, tables: drill && drill.tables ? Object.keys(drill.tables).length : 0 },
     whatsNew,
 };
 
