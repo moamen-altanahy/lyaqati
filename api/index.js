@@ -120,6 +120,28 @@ async function opsStatus(res, rid) {
   });
 }
 
+// Every create and update of a stored object writes one row here: who, what, which record,
+// when, from where and with which request id. Only the admin key can read it, and the table
+// itself refuses updates and deletes.
+async function audit(db, actor, action, entity, entityId, req, rid, detail) {
+  try {
+    await db.query(
+      'INSERT INTO audit_log (actor, action, entity, entity_id, ip, request_id, detail) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      [actor, action, entity, String(entityId), H.clientKey(req), rid, detail ? JSON.stringify(detail) : null],
+    );
+  } catch (e) {
+    O.log('error', 'audit_write_failed', { requestId: rid, action, entity, error: String((e && e.message) || e) });
+  }
+}
+
+function isAdmin(req) {
+  const key = process.env.ADMIN_KEY;
+  if (!key) return false;
+  const got = String((req.headers && (req.headers['x-admin-key'] || req.headers['X-Admin-Key'])) || '');
+  if (got.length !== key.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(got), Buffer.from(key));
+}
+
 async function handle(req, res) {
   const rid = H.requestId(req);
   H.applyHeaders(res, req, rid);
@@ -141,6 +163,12 @@ async function handle(req, res) {
         res.setHeader('Retry-After', String(gate.retryAfter));
         return send(res, 429, { error: 'عدد المحاولات كبير، استنى ' + gate.retryAfter + ' ثانية وجرب تاني' });
       }
+    }
+
+    if (path === '/audit' && req.method === 'GET') {
+      if (!isAdmin(req)) return send(res, 401, { error: 'سجل التدقيق للمسؤولين بس (X-Admin-Key)' });
+      const { rows } = await db.query('SELECT at, actor, action, entity, entity_id, ip, request_id, detail FROM audit_log ORDER BY at DESC LIMIT 50');
+      return send(res, 200, { entries: rows });
     }
 
     if (path === '/meta' && req.method === 'GET') {
@@ -198,6 +226,7 @@ async function handle(req, res) {
       const code = code6();
       await db.query('INSERT INTO plans (code,goal,level,days,equipment,body_kg,plan) VALUES ($1,$2,$3,$4,$5,$6,$7)',
         [code, plan.goal, plan.level, plan.days, equipment, bodyKg, JSON.stringify(plan)]);
+      await audit(db, 'visitor', 'create', 'plan', code, req, rid, { goal: plan.goal, level: plan.level, days: plan.days });
       return send(res, 201, { code, plan });
     }
 
@@ -220,6 +249,7 @@ async function handle(req, res) {
       const email = String(body.email || '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) return send(res, 400, { error: 'اكتب إيميل صحيح' });
       const r = await db.query('INSERT INTO signups (email, goal) VALUES ($1,$2) ON CONFLICT (email) DO NOTHING RETURNING id', [email, body.goal || null]);
+      if (r.rowCount > 0) await audit(db, 'visitor', 'create', 'signup', email, req, rid, { goal: body.goal || null });
       const count = await db.query('SELECT count(*)::int AS n FROM signups');
       return send(res, 200, { saved: r.rowCount > 0, total: count.rows[0].n });
     }
