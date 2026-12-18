@@ -14,7 +14,9 @@
     "e2e": "node tests/api.e2e.mjs",
     "load": "node scripts/load-test.mjs",
     "drill": "node scripts/backup-restore-drill.mjs",
-    "status": "node scripts/status-report.mjs"
+    "status": "node scripts/status-report.mjs",
+    "db:init": "node scripts/init-db.js",
+    "db:seed": "node scripts/seed.js"
   },
   "dependencies": {
     "pg": "^8.11.5"

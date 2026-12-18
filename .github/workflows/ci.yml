@@ -47,8 +47,8 @@ jobs:
           tail -25 test.log
       - name: Database schema and seed data
         run: |
-          npm run db:init
-          npm run db:seed
+          npm run db:init --if-present
+          npm run db:seed --if-present
       - name: Start the app
         run: |
           node server.js > /tmp/app.log 2>&1 &
