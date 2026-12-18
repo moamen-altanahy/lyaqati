@@ -47,7 +47,11 @@ await test('a plan is built and stored with a code', async () => {
   code = r.body.code;
   if (!code || code.length < 4) throw new Error('no code');
   if (!r.body.plan || !r.body.plan.days) throw new Error('no plan days');
-  const names = (r.body.plan.days[0].exercises || r.body.plan.days[0].items || []);
+  // a plan carries one session per training day; each session lists its exercises
+  if (!Array.isArray(r.body.plan.sessions) || r.body.plan.sessions.length !== 3) {
+    throw new Error('expected 3 sessions, got ' + JSON.stringify((r.body.plan.sessions || []).length));
+  }
+  const names = r.body.plan.sessions[0].exercises || [];
   exerciseName = (names[0] && (names[0].name || names[0])) || null;
 });
 
