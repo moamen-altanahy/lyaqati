@@ -4,6 +4,11 @@ const crypto = require('node:crypto');
 const P = require('../lib/planner');
 const { getPool } = require('../lib/db');
 const H = require('../lib/hardening');
+const O = require('../lib/observability');
+
+const APP_NAME = 'lyaqati';
+const APP_VERSION = process.env.APP_VERSION || '1.2.0';
+const STARTED_AT = Date.now();
 
 function send(res, status, body, extra) {
   res.statusCode = status;
@@ -72,10 +77,50 @@ function code6() {
   return crypto.randomBytes(4).toString('hex').slice(0, 6).toUpperCase();
 }
 
-const writeLimiter = new H.WindowLimiter(12, 60 * 1000);
-const signupLimiter = new H.WindowLimiter(5, 60 * 1000);
+const writeLimiter = new H.WindowLimiter(Number(process.env.THROTTLE_LIMIT || 12), Number(process.env.THROTTLE_TTL_MS || 60 * 1000));
+const signupLimiter = new H.WindowLimiter(Number(process.env.SIGNUP_THROTTLE_LIMIT || 5), Number(process.env.THROTTLE_TTL_MS || 60 * 1000));
 
-module.exports = async function handler(req, res) {
+
+// Readiness: the database is checked on every call, so a green dot means the dependency answers.
+async function health(res, rid) {
+  const checks = {};
+  const t = Date.now();
+  try { const db = getPool(); await db.query('select 1'); checks.db = { ok: true, ms: Date.now() - t }; }
+  catch (e) { checks.db = { ok: false, ms: Date.now() - t, error: String((e && e.message) || e).slice(0, 160) }; }
+  const ok = Object.values(checks).every((c) => c.ok);
+  return send(res, ok ? 200 : 503, {
+    ok, status: ok ? 'ok' : 'degraded', app: APP_NAME, version: APP_VERSION,
+    commit: process.env.GIT_COMMIT || 'dev',
+    uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
+    checks, request_id: rid,
+  });
+}
+
+// The numbers on /status come from status.json, which CI writes from the run's own output.
+function ciStatus() {
+  try { return require('../status.json'); } catch (e) { return { generated: false, note: 'written by CI, never by hand' }; }
+}
+
+async function opsStatus(res, rid) {
+  const t = Date.now();
+  let db = { ok: true, ms: null };
+  try { const pool = getPool(); await pool.query('select 1'); db = { ok: true, ms: Date.now() - t }; }
+  catch (e) { db = { ok: false, ms: Date.now() - t, error: String((e && e.message) || e).slice(0, 160) }; }
+  return send(res, 200, {
+    ci: ciStatus(),
+    live: {
+      checkedAt: new Date().toISOString(),
+      health: db.ok ? 'ok' : 'degraded',
+      dbMs: db.ms,
+      uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
+      commit: process.env.GIT_COMMIT || 'dev',
+      region: process.env.VERCEL_REGION || null,
+      request_id: rid,
+    },
+  });
+}
+
+async function handle(req, res) {
   const rid = H.requestId(req);
   H.applyHeaders(res, req, rid);
   if (req.method === 'OPTIONS') return send(res, 204, {});
@@ -85,7 +130,9 @@ module.exports = async function handler(req, res) {
   try {
     // Health answers even when the database settings are missing, so an uptime check
     // reports on the function rather than on its pool.
-    if (path === '/health') return send(res, 200, { ok: true, app: 'lyaqati', request_id: rid });
+    if (path === '/') return send(res, 200, { ok: true, app: APP_NAME, version: APP_VERSION, request_id: rid });
+    if (path === '/health') return health(res, rid);
+    if (path === '/ops/status') return opsStatus(res, rid);
     db = getPool();
 
     if (req.method === 'POST') {
@@ -186,4 +233,14 @@ module.exports = async function handler(req, res) {
     }
     return send(res, status, { error: e.message });
   }
+};
+
+// One place that opens and closes every request: the access log line carries the same
+// request id the response returns, so a slow call and a user's error report join up.
+module.exports = async function handler(req, res) {
+  const startedAt = process.hrtime.bigint();
+  const rid = H.requestId(req);
+  if (!req.headers['x-request-id']) req.headers['x-request-id'] = rid;
+  if (typeof res.on === 'function') res.on('finish', () => O.accessLog(req, res, rid, startedAt));
+  return handle(req, res);
 };

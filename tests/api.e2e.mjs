@@ -1,0 +1,116 @@
+// End-to-end suite for the deployed shape of the app, against a real Postgres: the exercise
+// catalogue, plan building and reopening, signups with their guard rails, and the write limiter.
+const base = (process.argv[2] || process.env.E2E_BASE || 'http://127.0.0.1:3000').replace(/\/$/, '');
+let passed = 0;
+let failed = 0;
+
+async function test(name, fn) {
+  try { await fn(); passed++; console.log('PASS ' + name); }
+  catch (e) { failed++; console.log('FAIL ' + name + ' :: ' + ((e && e.message) || e)); }
+}
+async function call(path, options = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+  const res = await fetch(base + '/api/' + path, Object.assign({}, options, { headers }));
+  const body = await res.json().catch(() => ({}));
+  return { status: res.status, body, headers: res.headers };
+}
+
+let code;
+let exerciseName;
+
+await test('health answers 200 with the database check', async () => {
+  const r = await call('health');
+  if (r.status !== 200) throw new Error('status ' + r.status + ' ' + JSON.stringify(r.body));
+  if (r.body.checks.db.ok !== true) throw new Error('db check failing');
+  if (!r.headers.get('x-request-id')) throw new Error('no request id');
+});
+
+await test('status endpoint carries the CI numbers and the live check', async () => {
+  const r = await call('ops/status');
+  if (r.status !== 200 || !r.body.ci) throw new Error('shape');
+  if (r.body.live.health !== 'ok') throw new Error('live ' + r.body.live.health);
+});
+
+await test('meta reports the catalogue and the goals', async () => {
+  const r = await call('meta');
+  if (r.status !== 200) throw new Error('status ' + r.status);
+  if (r.body.exercises < 500) throw new Error('catalogue too small: ' + r.body.exercises);
+  if (!Array.isArray(r.body.goals) || !r.body.goals.length) throw new Error('no goals');
+});
+
+await test('a plan is built and stored with a code', async () => {
+  const r = await call('plans', {
+    method: 'POST',
+    body: JSON.stringify({ goal: 'muscle', level: 'beginner', days: 3, equipment: ['body only'], per_day: 6, body_kg: 82 }),
+  });
+  if (r.status !== 201) throw new Error('status ' + r.status + ' ' + JSON.stringify(r.body).slice(0, 200));
+  code = r.body.code;
+  if (!code || code.length < 4) throw new Error('no code');
+  if (!r.body.plan || !r.body.plan.days) throw new Error('no plan days');
+  const names = (r.body.plan.days[0].exercises || r.body.plan.days[0].items || []);
+  exerciseName = (names[0] && (names[0].name || names[0])) || null;
+});
+
+await test('the plan can be reopened by its code', async () => {
+  const r = await call('plans?code=' + code);
+  if (r.status !== 200) throw new Error('status ' + r.status);
+  if (r.body.code !== code) throw new Error('wrong plan');
+});
+
+await test('an unknown plan code answers 404', async () => {
+  const r = await call('plans?code=ZZZZZZ');
+  if (r.status !== 404) throw new Error('status ' + r.status);
+});
+
+await test('a body weight outside the supported range is refused', async () => {
+  const r = await call('plans', {
+    method: 'POST',
+    body: JSON.stringify({ goal: 'muscle', level: 'beginner', days: 3, body_kg: 500 }),
+  });
+  if (r.status !== 400) throw new Error('status ' + r.status);
+});
+
+if (exerciseName) {
+  await test('an exercise can be read by name', async () => {
+    const r = await call('exercise?name=' + encodeURIComponent(exerciseName));
+    if (r.status !== 200) throw new Error('status ' + r.status);
+    if (!r.body.exercise) throw new Error('no exercise');
+  });
+}
+
+await test('a signup is stored once and not duplicated', async () => {
+  const email = 'e2e-' + Date.now() + '@example.com';
+  const first = await call('signups', { method: 'POST', body: JSON.stringify({ email, goal: 'muscle' }) });
+  if (first.status !== 200 || first.body.saved !== true) throw new Error('first: ' + first.status + ' ' + JSON.stringify(first.body));
+  const second = await call('signups', { method: 'POST', body: JSON.stringify({ email, goal: 'muscle' }) });
+  if (second.body.saved !== false) throw new Error('duplicate was saved');
+});
+
+await test('a bad email is refused', async () => {
+  const r = await call('signups', { method: 'POST', body: JSON.stringify({ email: 'not-an-email' }) });
+  if (r.status !== 400) throw new Error('status ' + r.status);
+});
+
+await test('a filled honeypot is refused', async () => {
+  const r = await call('signups', { method: 'POST', body: JSON.stringify({ email: 'e2e-bot@example.com', website: 'http://spam.example' }) });
+  if (r.status !== 400) throw new Error('status ' + r.status);
+});
+
+await test('an unknown route answers 404', async () => {
+  const r = await call('nothing-here');
+  if (r.status !== 404) throw new Error('status ' + r.status);
+});
+
+await test('the write limiter answers 429 once the budget is spent', async () => {
+  for (let i = 0; i < 10; i++) {
+    const r = await call('plans', { method: 'POST', body: JSON.stringify({ goal: 'muscle', level: 'beginner', days: 3, body_kg: 500 }) });
+    if (r.status === 429) {
+      if (!r.headers.get('retry-after')) throw new Error('429 without Retry-After');
+      return;
+    }
+  }
+  throw new Error('no 429 after the budget');
+});
+
+console.log(`RESULT: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
