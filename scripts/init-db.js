@@ -31,6 +31,12 @@ CREATE TABLE IF NOT EXISTS signups (
   source text DEFAULT 'landing',
   created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS company_limits (
+  key text PRIMARY KEY,
+  value numeric NOT NULL,
+  note_ar text,
+  note_en text
+);
 CREATE TABLE IF NOT EXISTS audit_log (
   id bigserial PRIMARY KEY,
   at timestamptz NOT NULL DEFAULT now(),
