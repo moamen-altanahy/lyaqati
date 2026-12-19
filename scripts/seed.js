@@ -6,17 +6,28 @@ const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'exerc
 
 (async () => {
   const db = getPool();
+  // Batched, not one INSERT per row: the catalogue is 876 rows, and a remote staging database
+  // pays a round trip for every statement, which turns a row-by-row seed into half an hour.
+  const CHUNK = 200;
   let n = 0;
-  for (const e of raw) {
+  for (let i = 0; i < raw.length; i += CHUNK) {
+    const rows = raw.slice(i, i + CHUNK);
+    const tuples = [];
+    const params = [];
+    rows.forEach((e, j) => {
+      const o = j * 11;
+      tuples.push(`($${o + 1},$${o + 2},$${o + 3},$${o + 4},$${o + 5},$${o + 6},$${o + 7},$${o + 8},$${o + 9},$${o + 10},$${o + 11})`);
+      params.push(e.id, e.name, e.level, e.equipment || 'other', e.force, e.mechanic, e.category,
+        e.primaryMuscles || [], e.secondaryMuscles || [], e.instructions || [], e.images || []);
+    });
     await db.query(
       `INSERT INTO exercises (id,name,level,equipment,force,mechanic,category,primary_muscles,secondary_muscles,instructions,images)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       VALUES ${tuples.join(',')}
        ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, level=EXCLUDED.level, equipment=EXCLUDED.equipment,
          primary_muscles=EXCLUDED.primary_muscles, instructions=EXCLUDED.instructions`,
-      [e.id, e.name, e.level, e.equipment || 'other', e.force, e.mechanic, e.category,
-       e.primaryMuscles || [], e.secondaryMuscles || [], e.instructions || [], e.images || []]
+      params
     );
-    n++;
+    n += rows.length;
   }
   // The limits the planner enforces, in the database so a visitor can read them and try them.
   const LIMITS = [
