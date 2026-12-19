@@ -202,6 +202,20 @@ async function handle(req, res) {
       }
     }
 
+    if (path === '/limits' && req.method === 'GET') {
+      // The limits the planner enforces, read from the database the seed fills.
+      let rows = [];
+      try {
+        ({ rows } = await db.query('SELECT key, value, note_ar, note_en FROM company_limits ORDER BY key'));
+      } catch (e) { rows = []; }
+      if (rows.length) return send(res, 200, { source: 'database', limits: rows });
+      return send(res, 200, { source: 'configuration', limits: [
+        { key: 'days_min', value: 2, note_en: 'minimum plan length in days' },
+        { key: 'days_max', value: 6, note_en: 'maximum plan length in days' },
+        { key: 'per_session_max', value: 6, note_en: 'maximum exercises per session' }
+      ] });
+    }
+
     if (path === '/audit' && req.method === 'GET') {
       if (!isAdmin(req)) return send(res, 401, { error: 'سجل التدقيق للمسؤولين بس (X-Admin-Key)' });
       const { rows } = await db.query('SELECT at, actor, action, entity, entity_id, ip, request_id, detail FROM audit_log ORDER BY at DESC LIMIT 50');
