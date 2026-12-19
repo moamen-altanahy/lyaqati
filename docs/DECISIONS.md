@@ -50,3 +50,11 @@ agent and request id; the status page shows the count.
 - In-process rate limiter: per warm instance, not global.
 - No managed database backups: the restore drill plus a scheduled export is the backup story.
 - Cold starts on the serverless host: the p95 includes them, and it is reported as measured.
+
+## Deploy budget
+
+The host allows one hundred deployments a day across the whole programme, and a deploy hook and
+a git push spend the same allowance. That is why this repository deploys once per project per
+day, from a push to `main` (production) or `staging` (staging), and only when the work is
+batched. No deploy is spent to look at a setting or a route: a change is checked locally or it
+shows up on the next real deploy.
