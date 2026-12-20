@@ -1,26 +1,28 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-19T00:12:54.583Z",
-  "commit": "6f47e5011c2ec3387aea442e15f9456657fec7e3",
+  "generatedAt": "2026-12-20T05:54:57.944Z",
+  "commit": "48e5e03e0ffe159a332dd59553952171a11ae34c",
   "branch": "main",
-  "runId": "50416214646",
-  "runUrl": "https://github.com/moamen-altanahy/lyaqati/actions/runs/50416214646",
+  "runId": "50588243963",
+  "runUrl": "https://github.com/moamen-altanahy/lyaqati/actions/runs/50588243963",
   "tests": {
-    "unit": 21,
+    "unit": 34,
     "integration": 0,
     "e2e": 16,
-    "total": 37,
-    "passed": 37,
-    "failed": 0
+    "total": 50,
+    "passed": 50,
+    "failed": 0,
+    "valid": true,
+    "reason": null
   },
   "coverage": {
-    "statements": 74.06,
-    "branches": 68.92,
-    "functions": 72.72,
-    "lines": 74.06
+    "statements": 78.53,
+    "branches": 66.66,
+    "functions": 75.6,
+    "lines": 78.53
   },
   "load": {
-    "p95Ms": 41.7,
+    "p95Ms": 25.2,
     "requests": 200,
     "errors": 0
   },
@@ -31,6 +33,7 @@
     "proven": true,
     "tables": 3
   },
+  "staging": "https://lyaqati-staging.vercel.app",
   "whatsNew": [
     "CI: every push runs the test suite with coverage and writes the numbers on this page",
     "Health endpoint that checks the database and answers 503 when it is down",
