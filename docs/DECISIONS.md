@@ -1,52 +1,43 @@
-# Technical decisions
+# Technical decisions — Lyaqati
 
-## D-001 — The status numbers are a generated file, never typed by hand
+## D-001 — The plan is computed, not templated
 
-**Chosen:** `scripts/status-report.mjs` reads the test, coverage, load and e2e output of the run and
-writes `status.json`; the workflow commits it back with `[skip ci]`.
-**Rejected:** numbers in the HTML.
-**Why:** a number a person can type drifts from the truth, and then every other claim is worth less.
-**Cost:** the workflow needs write permission to push that commit.
+**Chosen.** The split, the exercise choice, sets, reps, rest, session length and calories are computed from the inputs by `lib/`
+functions.
+**Rejected.** A fixed programme per goal, padded to fill the week.
+**Why.** A template shows the same week to a beginner with two dumbbells and an athlete in a gym, which is worse than no plan.
+**Cost.** Every rule has to be tested, and a plan can be refused when the equipment cannot fill it.
 
-## D-002 — The health endpoint checks the database
+## D-002 — A plan that cannot be filled is refused
 
-**Chosen:** `/api/health` runs `select 1` on every call and answers 503 when it fails, with the
-per-check timing in the body.
-**Rejected:** a static `{"ok":true}`.
-**Why:** a health check that cannot fail is decoration.
-**Cost:** a health poll costs one database round trip.
+**Chosen.** If the chosen muscles, equipment and level cannot fill the sessions, the planner says so and refuses.
+**Rejected.** Padding with exercises the user cannot do.
+**Why.** A padded plan is a plan that gets abandoned in week one, and the user never learns why.
+**Cost.** Some combinations return nothing, which feels unhelpful until the equipment is changed.
 
-## D-003 — Rate limits come from the environment
+## D-003 — Session length is a formula, not an estimate
 
-**Chosen:** `THROTTLE_LIMIT` and `THROTTLE_TTL_MS`; CI raises the limit for the suite.
-**Rejected:** a constant in the code.
-**Why:** the same code has to be strict in production and usable in a test run.
-**Cost:** a misconfigured environment silently loosens the limit, so the runbook names the variables.
+**Chosen.** `5 min warm-up + sum over sets of (reps x seconds per rep + rest)`, per session and summed per week.
+**Rejected.** An "about 45 minutes" label.
+**Why.** A number a user can check against their own clock builds trust in the rest of the plan.
+**Cost.** The formula has to be explained on the page, and it is only as good as the seconds-per-rep assumption.
 
-## D-004 — Backups are proven by a restore
+## D-004 — Saved plans behind a six-character code
 
-**Chosen:** `scripts/backup-restore-drill.mjs` dumps the database, restores into a scratch database,
-compares row counts table by table, drops the scratch database. It runs in CI on every push to main.
-**Rejected:** claiming managed backups the free tier does not provide.
-**Why:** a dump that was never restored is not a backup.
-**Cost:** the drill needs a second database's worth of space in the CI database.
+**Chosen.** A saved plan is a row with a six-character code (`?code=2B75F3`); opening the link regenerates the same plan.
+**Rejected.** Storing plans in the browser only.
+**Why.** A plan is worth sharing with a friend or opening on a phone in the gym.
+**Cost.** Six characters is a small space, so the code has to be checked for collisions on insert.
 
-## D-005 — Staging is a second deployment with its own data
+## D-005 — Numbers on the status page come from the run
 
-**Chosen:** the `staging` branch deploys the same code to its own URL against its own database.
-**Rejected:** pointing a "staging" link at production.
-**Why:** the portfolio contract asks for a URL a stranger can open and a health endpoint that answers
-without a login, while the production data stays clean for the demo.
-
-## D-006 — Error tracking is internal
-
-**Chosen:** the browser posts uncaught errors to the API, the row keeps message, stack, url, user
-agent and request id; the status page shows the count.
-**Rejected:** a third-party error service with an account and a paid tier.
-**Why:** same information at this scale, nothing leaves the deployment.
+**Chosen.** `status.json` is written from the test, e2e and load outputs.
+**Rejected.** Typed numbers.
+**Why.** The page must describe the deployed code, including 74.1% statement coverage that is not flattering.
+**Cost.** CI needs write permission, and the commit carrying the numbers deploys.
 
 ## Limits of the free tier
 
-- In-process rate limiter: per warm instance, not global.
-- No managed database backups: the restore drill plus a scheduled export is the backup story.
-- Cold starts on the serverless host: the p95 includes them, and it is reported as measured.
+- No restore drill recorded.
+- No staging deployment with its own database.
+- The page's rendering code is not covered by the suite.

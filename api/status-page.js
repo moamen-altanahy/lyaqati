@@ -8,7 +8,9 @@ const CFG = {
   repo: 'https://github.com/moamen-altanahy/lyaqati',
   live: 'https://lyaqati.vercel.app',
   staging: process.env.STAGING_URL || '',
-  audit: { text: 'write rate limit on plans, a tighter one on signups, honeypot and email validation on every signup', evidence: 'https://github.com/moamen-altanahy/lyaqati/blob/main/lib/hardening.js' },
+  dataPath: '/api/meta',
+  cacheText: "cache: HTTP 60 s with stale-while-revalidate on the read endpoints",
+  auditText: "staff key on the audit route, write rate limit on plans and a tighter one on signups",
   seedQuery: 'select count(*)::int as n from exercises',
 };
 

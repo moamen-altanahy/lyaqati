@@ -8,6 +8,9 @@ const PORT = process.env.PORT || 3000;
 
 http.createServer((req, res) => {
   if (req.url.startsWith('/api/')) return handler(req, res);
+  const PAGES = { '/status': './api/status-page', '/demo': './api/demo-page' };
+  const page = PAGES[req.url.split('?')[0].replace(/\/$/, '')];
+  if (page) return require(page)(req, res);
   const file = STATIC[req.url.split('?')[0]];
   if (!file) { res.statusCode = 404; return res.end('not found'); }
   const type = file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html';

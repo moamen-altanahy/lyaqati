@@ -1,57 +1,69 @@
-# Runbook
+# Runbook — Lyaqati
 
-## Check the service
+## 1. Check the service
 
 ```bash
-curl -s https://lyaqati.vercel.app/api/health | jq .          # 200 and checks.db.ok true
-curl -s https://lyaqati.vercel.app/api/ops/status | jq .live   # what the status page reads
-curl -s https://lyaqati.vercel.app/status.html | head -5       # the page a stranger opens
+curl -s https://lyaqati.vercel.app/api/meta | jq .
+curl -s https://lyaqati.vercel.app/status | head -20
 ```
 
-## Run it locally
+`/api/meta` returns the catalogue counts and the planner options, the fastest proof that the data and the API agree. The page itself
+is static: if it loads, the planner is in it.
+
+## 2. Run it locally
 
 ```bash
 npm ci
-export DATABASE_URL=postgres://user:pass@host:5432/db
-npm run db:init && npm run db:seed
-npm test                 # unit tests
-npm run dev              # http://localhost:3000
-npm run e2e              # end-to-end suite against a running instance
+export DATABASE_URL="postgresql://user:pass@host/db"
+node scripts/init-db.js && node scripts/seed.js
+node server.js          # http://127.0.0.1:3000
 ```
 
-## Run the tests the way CI does
+## 3. Environment
+
+| Variable | Meaning |
+| --- | --- |
+| `DATABASE_URL` | Postgres for saved plans; unset means saving is unavailable |
+| `RATE_LIMIT` | request budget per client |
+| `APP_VERSION` | reported on `/health` |
+
+## 4. Tests, the way CI runs them
 
 ```bash
-npm run test:coverage
-LOAD_URL=http://127.0.0.1:3000/api/meta npm run load
-DRILL_TABLES="exercises,plans,signups" npm run drill
-npm run status -- --coverage coverage/coverage-summary.json --node-test-log test.log \
-  --load load-results.json --e2e-log e2e.log --whats-new docs/whats-new.json --out status.json
+npm test                       # planner and API tests with coverage
+node tests/api.e2e.mjs         # end-to-end against a running app
+node scripts/load-test.mjs     # 200 requests
+node scripts/status-report.mjs # writes status.json
 ```
 
-## Deploy
+## 5. Deploy
 
-- `main` deploys production, `staging` deploys the staging URL, both after the tests pass.
-- After a deploy: check `/api/health` and `/status.html` on the new URL before saying it is live.
+Push to `main`: the API deploys to Vercel and the page publishes to GitHub Pages from the same branch.
 
-## Backup and restore
+## 6. Rollback
+
+Revert the commit and push. Saved plans live in Postgres; a code rollback does not delete them, so an old plan code keeps working only
+if the regeneration rules did not change.
+
+## 7. Backup and restore
 
 ```bash
-pg_dump "$DATABASE_URL" -Fc -f backup-$(date +%F).dump
-DRILL_TABLES="exercises,plans,signups" node scripts/backup-restore-drill.mjs   # restore into scratch, compare counts
-pg_restore --clean --no-owner -d "$DATABASE_URL" backup-YYYY-MM-DD.dump
+pg_dump "$DATABASE_URL" -Fc > lyaqati-$(date +%F).dump
+pg_restore -d "$DATABASE_URL" --clean --if-exists lyaqati-$(date +%F).dump
 ```
 
-## When something is wrong
+No drill result is recorded in `status.json` for this project; the export is the only backup that exists.
 
-| Symptom | First check | Then |
+## 8. When something looks wrong
+
+1. `GET /api/meta` — catalogue counts; a zero means the seed did not run.
+2. `GET /api/plans/<code>` — the stored plan for a code.
+3. If a plan looks wrong, check the inputs it was generated from: the split, the equipment and the days are in the plan row.
+4. Take the request id from the response headers and grep the logs.
+
+| Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| `/api/health` 503 | the `checks` object | is `DATABASE_URL` set? is the database awake? |
-| status page shows old numbers | the last run on `main` | did the `[skip ci]` status commit land? |
-| 429 on normal use | `THROTTLE_LIMIT` | raise it, or narrow the route's own limit |
-| slow responses | the load test p95 and the access log's `ms` | missing index, or a cold start |
-
-## Access and secrets
-
-`DATABASE_URL` lives in the host's environment variables and in the CI service container only.
-This project has no staff-only route, so no staff key is needed.
+| Planner refuses | the equipment cannot fill the chosen split | change the equipment or the number of days |
+| Plan code does not open | the code is wrong, or saving was unavailable without a database | check `DATABASE_URL`; re-save the plan |
+| Session length seems long | the formula includes rest and a 5-minute warm-up | compare with the per-session breakdown |
+| Two sessions identical | should not happen: the planner avoids repeats | capture the inputs; treat as a bug |

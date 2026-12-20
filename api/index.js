@@ -18,6 +18,8 @@ const STATIC = {
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
   '/ui.js': ['ui.js', 'application/javascript; charset=utf-8'],
+  // the walkthrough recording that already sits in the repo: a finished asset that was doing nothing
+  '/demo/video': ['docs/walkthrough-video.mp4', 'video/mp4'],
 };
 const staticCache = {};
 function serveStatic(pathname, res) {
@@ -123,7 +125,7 @@ async function health(res, rid) {
   const ok = Object.values(checks).every((c) => c.ok);
   return send(res, ok ? 200 : 503, {
     ok, status: ok ? 'ok' : 'degraded', app: APP_NAME, version: APP_VERSION,
-    commit: process.env.VERCEL_GIT_COMMIT_SHA || process.env.GIT_COMMIT || 'dev',
+    commit: process.env.VERCEL_GIT_COMMIT_SHA || process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'dev',
     uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
     checks, request_id: rid,
   });
@@ -146,7 +148,7 @@ async function opsStatus(res, rid) {
       health: db.ok ? 'ok' : 'degraded',
       dbMs: db.ms,
       uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
-      commit: process.env.VERCEL_GIT_COMMIT_SHA || process.env.GIT_COMMIT || 'dev',
+      commit: process.env.VERCEL_GIT_COMMIT_SHA || process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'dev',
       region: process.env.VERCEL_REGION || null,
       request_id: rid,
     },
@@ -200,6 +202,20 @@ async function handle(req, res) {
         res.setHeader('Retry-After', String(gate.retryAfter));
         return send(res, 429, { error: 'عدد المحاولات كبير، استنى ' + gate.retryAfter + ' ثانية وجرب تاني' });
       }
+    }
+
+    if (path === '/limits' && req.method === 'GET') {
+      // The limits the planner enforces, read from the database the seed fills.
+      let rows = [];
+      try {
+        ({ rows } = await db.query('SELECT key, value, note_ar, note_en FROM company_limits ORDER BY key'));
+      } catch (e) { rows = []; }
+      if (rows.length) return send(res, 200, { source: 'database', limits: rows });
+      return send(res, 200, { source: 'configuration', limits: [
+        { key: 'days_min', value: 2, note_en: 'minimum plan length in days' },
+        { key: 'days_max', value: 6, note_en: 'maximum plan length in days' },
+        { key: 'per_session_max', value: 6, note_en: 'maximum exercises per session' }
+      ] });
     }
 
     if (path === '/audit' && req.method === 'GET') {
