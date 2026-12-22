@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-22T00:41:25.599Z",
-  "commit": "9e4a943291d26a55601d3a66fa38400cea225925",
+  "generatedAt": "2026-12-22T06:49:43.534Z",
+  "commit": "92e2e966532392b8a80cfc53165db5fd9c2e1864",
   "branch": "main",
-  "runId": "50937296827",
-  "runUrl": "https://github.com/moamen-altanahy/lyaqati/actions/runs/50937296827",
+  "runId": "50993880716",
+  "runUrl": "https://github.com/moamen-altanahy/lyaqati/actions/runs/50993880716",
   "tests": {
     "unit": 34,
     "integration": 0,
@@ -18,12 +18,12 @@
   "coverage": {
     "files": 6,
     "statements": 78.75,
-    "branches": 64.3,
+    "branches": 64.52,
     "functions": 75.6,
     "lines": 78.75
   },
   "load": {
-    "p95Ms": 28.9,
+    "p95Ms": 39.6,
     "requests": 200,
     "errors": 0
   },
