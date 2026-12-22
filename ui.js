@@ -56,7 +56,7 @@ function planner() {
   return `<section class="card" id="planner">
     <div class="section-title"><h2>ابنِ خطتك</h2><span>30 ثانية</span></div>
     <label>الهدف</label>
-    <div class="chips">${(m ? m.goals : []).map(g => `<button class="chip ${state.goal === g.id ? 'active' : ''}" data-goal="${g.id}">${g.label}</button>`).join('')}</div>
+    <div class="chips wrap">${(m ? m.goals : []).map(g => `<button class="chip ${state.goal === g.id ? 'active' : ''}" data-goal="${g.id}">${g.label}</button>`).join('')}</div>
     <div class="grid2">
       <div><label>المستوى</label><select id="level">${(m ? m.levels : []).map(l => `<option value="${l.level}" ${state.level === l.level ? 'selected' : ''}>${LEVEL_AR[l.level] || l.level} (${l.n})</option>`).join('')}</select></div>
       <div><label>أيام في الأسبوع</label><select id="days">${[2, 3, 4, 5, 6].map(d => `<option value="${d}" ${state.days === d ? 'selected' : ''}>${d} أيام</option>`).join('')}</select></div>
