@@ -3,6 +3,31 @@
 const crypto = require('node:crypto');
 const P = require('../lib/planner');
 const { getPool } = require('../lib/db');
+
+// The error sink. The monitoring row asks how many errors this service saw in the last 24 hours, and
+// that number has to come from somewhere the service itself writes. The table is created on first
+// use, so it exists in a database that was provisioned before the sink did.
+let _errorsTableReady = false;
+async function ensureErrorTable() {
+  if (_errorsTableReady) return;
+  await query(`CREATE TABLE IF NOT EXISTS error_events (
+    id bigserial PRIMARY KEY,
+    ts timestamptz NOT NULL DEFAULT now(),
+    kind text,
+    message text,
+    url text,
+    request_id text
+  )`);
+  await query('CREATE INDEX IF NOT EXISTS error_events_ts_idx ON error_events (ts DESC)');
+  _errorsTableReady = true;
+}
+async function recordError(kind, message, url, rid) {
+  try {
+    await ensureErrorTable();
+    await query('INSERT INTO error_events (kind, message, url, request_id) VALUES ($1,$2,$3,$4)',
+      [kind, String(message || '').slice(0, 500), String(url || '').slice(0, 300), rid || null]);
+  } catch (e) { /* the sink never breaks the answer it describes */ }
+}
 const H = require('../lib/hardening');
 const O = require('../lib/observability');
 
@@ -143,6 +168,7 @@ async function opsStatus(res, rid) {
   catch (e) { db = { ok: false, ms: Date.now() - t, error: String((e && e.message) || e).slice(0, 160) }; }
   // The 24-hour error count, from the table the app writes: published so anything can read it.
   let errors24h = null;
+  await ensureErrorTable().catch(() => {});
   try {
     const pool = getPool();
     const r = await pool.query("select count(*)::int as n from error_events where ts > now() - interval '24 hours'");
@@ -321,6 +347,7 @@ async function handle(req, res) {
     const status = e.status || 500;
     if (status === 500) {
       console.error('[' + rid + '] ' + req.method + ' ' + (req.url || '') + ' ' + ((e && e.stack) || e));
+      await recordError('server', (e && e.message) || e, req.url, rid);
       return send(res, 500, { error: 'حصل خطأ في السيرفر، جرب تاني (رقم الطلب: ' + rid + ')' });
     }
     return send(res, status, { error: e.message });
