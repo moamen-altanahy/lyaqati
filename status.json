@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-22T12:49:41.141Z",
-  "commit": "4293f9f94ba21c28ceded1c401b02e3933dcafcf",
+  "generatedAt": "2026-12-23T04:41:36.907Z",
+  "commit": "67853ee7b498486c1bd1954440b1f3ec77deda82",
   "branch": "main",
-  "runId": "51061535030",
-  "runUrl": "https://github.com/moamen-altanahy/lyaqati/actions/runs/51061535030",
+  "runId": "51249137300",
+  "runUrl": "https://github.com/moamen-altanahy/lyaqati/actions/runs/51249137300",
   "tests": {
     "unit": 34,
     "integration": 0,
@@ -17,13 +17,13 @@
   },
   "coverage": {
     "files": 6,
-    "statements": 78.75,
-    "branches": 64.52,
-    "functions": 75.6,
-    "lines": 78.75
+    "statements": 79.16,
+    "branches": 65.94,
+    "functions": 73.33,
+    "lines": 79.16
   },
   "load": {
-    "p95Ms": 42.2,
+    "p95Ms": 26.1,
     "requests": 200,
     "errors": 0
   },
@@ -41,6 +41,12 @@
     "RUNBOOK.md"
   ],
   "staging": "https://lyaqati-staging.vercel.app",
+  "errors24h": {
+    "count": null,
+    "measuredAt": null,
+    "source": null,
+    "reason": "the ops status could not be read: SyntaxError"
+  },
   "whatsNew": [
     "CI: every push runs the test suite with coverage and writes the numbers on this page",
     "Health endpoint that checks the database and answers 503 when it is down",
