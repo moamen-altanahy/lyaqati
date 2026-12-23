@@ -168,12 +168,17 @@ async function opsStatus(res, rid) {
   catch (e) { db = { ok: false, ms: Date.now() - t, error: String((e && e.message) || e).slice(0, 160) }; }
   // The 24-hour error count, from the table the app writes: published so anything can read it.
   let errors24h = null;
-  await ensureErrorTable().catch(() => {});
+  let errors24hNote = null;
+  await ensureErrorTable().catch((e) => { errors24hNote = 'the sink table could not be created: ' + String((e && e.message) || e).slice(0, 140); });
   try {
     const pool = getPool();
     const r = await pool.query("select count(*)::int as n from error_events where ts > now() - interval '24 hours'");
     errors24h = r.rows[0] ? Number(r.rows[0].n) : null;
-  } catch (e) { errors24h = null; }
+  } catch (e) {
+    errors24h = null;
+    // A null with no explanation is the same as a number nobody can check: say why.
+    errors24hNote = 'the count could not be read: ' + String((e && e.message) || e).slice(0, 140);
+  }
   return send(res, 200, {
     ci: ciStatus(),
     live: {
@@ -185,6 +190,7 @@ async function opsStatus(res, rid) {
       region: process.env.VERCEL_REGION || null,
       latency: O.latencySummary(),
       errors24h: errors24h,
+      errors24hNote: errors24hNote,
       request_id: rid,
     },
   });
