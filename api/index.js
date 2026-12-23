@@ -2,7 +2,7 @@
 // plan can be reopened or shared by its code.
 const crypto = require('node:crypto');
 const P = require('../lib/planner');
-const { getPool } = require('../lib/db');
+const { getPool, query } = require('../lib/db');
 
 // The error sink. The monitoring row asks how many errors this service saw in the last 24 hours, and
 // that number has to come from somewhere the service itself writes. The table is created on first
