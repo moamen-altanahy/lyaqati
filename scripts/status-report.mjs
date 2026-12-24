@@ -78,7 +78,10 @@ if (liveUrl) {
         if (typeof n === 'number') {
             errors24h = { count: n, measuredAt: new Date().toISOString(), source: source };
         } else {
-            errors24h.reason = 'the ops status answered without an error count';
+            // The service now says why it has no count; repeat its reason instead of a generic one,
+            // so the file explains itself.
+            errors24h.reason = (doc && doc.live && doc.live.errors24hNote)
+                || 'the ops status answered without an error count';
         }
     } catch (e) {
         errors24h.reason = 'the ops status could not be read: ' + String((e && e.name) || e).slice(0, 40);
