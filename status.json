@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-23T10:06:53.588Z",
-  "commit": "8074ccad53245dfa8ad3fac115f92237446fd3ed",
+  "generatedAt": "2026-12-24T04:57:47.538Z",
+  "commit": "5646fecb981557753419cf7975c6e9d45fd3ba1b",
   "branch": "main",
-  "runId": "51305204334",
-  "runUrl": "https://github.com/moamen-altanahy/lyaqati/actions/runs/51305204334",
+  "runId": "51513310512",
+  "runUrl": "https://github.com/moamen-altanahy/lyaqati/actions/runs/51513310512",
   "tests": {
     "unit": 34,
     "integration": 0,
@@ -23,12 +23,12 @@
     "lines": 79.08
   },
   "load": {
-    "p95Ms": 31.6,
+    "p95Ms": 20.9,
     "requests": 200,
     "errors": 0,
     "samples": 200,
     "minSamples": 30,
-    "warmupMs": 39.2,
+    "warmupMs": 31.6,
     "note": null
   },
   "security": {
@@ -46,10 +46,9 @@
   ],
   "staging": "https://lyaqati-staging.vercel.app",
   "errors24h": {
-    "count": null,
-    "measuredAt": null,
-    "source": null,
-    "reason": "the ops status answered without an error count"
+    "count": 0,
+    "measuredAt": "2026-12-24T04:57:47.538Z",
+    "source": "https://lyaqati.vercel.app/api/ops/status"
   },
   "whatsNew": [
     "CI: every push runs the test suite with coverage and writes the numbers on this page",
