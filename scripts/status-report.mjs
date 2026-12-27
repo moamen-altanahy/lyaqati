@@ -14,6 +14,8 @@ const nodeTestLog = arg('node-test-log', null);
 const load = readJson(arg('load', 'load-results.json'));
 const e2eLog = arg('e2e-log', null);
 const drill = readJson(arg('drill', 'drill.json'));
+const playwright = readJson(arg('playwright', 'playwright-report.json'));
+const typescriptFiles = arg('typescript', null);
 const out = arg('out', 'src/status/status.generated.ts');
 const whatsNewPath = arg('whats-new', 'docs/whats-new.json');
 
@@ -47,8 +49,27 @@ function nodeTestCounts(path) {
 const fromNode = nodeTestCounts(nodeTestLog);
 const unit = fromNode ? fromNode.passed : (jest?.numPassedTests ?? 0);
 const unitFailed = fromNode ? fromNode.failed : (jest?.numFailedTests ?? 0);
-const total = unit + unitFailed + e2ePassed + e2eFailed;
-const passed = unit + e2ePassed;
+// The browser suite reports its own counts. A skipped spec is counted as skipped and named, so a
+// deployment that cannot run one test never reads as a full pass.
+let browserPassed = 0;
+let browserFailed = 0;
+let browserSkipped = 0;
+if (playwright && Array.isArray(playwright.suites)) {
+  const walk = (suite) => {
+    for (const spec of suite.specs || []) {
+      for (const t of spec.tests || []) {
+        const status = t.results && t.results.length ? t.results[t.results.length - 1].status : t.status;
+        if (status === 'passed') browserPassed += 1;
+        else if (status === 'skipped') browserSkipped += 1;
+        else browserFailed += 1;
+      }
+    }
+    for (const child of suite.suites || []) walk(child);
+  };
+  for (const suite of playwright.suites) walk(suite);
+}
+const total = unit + unitFailed + e2ePassed + e2eFailed + browserPassed + browserFailed;
+const passed = unit + e2ePassed + browserPassed;
 const failed = unitFailed + e2eFailed;
 // A triple that cannot all be true is never published: the row reads Pending with this reason instead.
 const countsReason = (e2eLog && existsSync(e2eLog) && !e2eParsed)
@@ -104,9 +125,11 @@ const status = {
         total,
         passed,
         failed,
+        browser: { passed: browserPassed, failed: browserFailed, skipped: browserSkipped },
         valid: countsReason === null,
         reason: countsReason,
     },
+    typescript: typescriptFiles === null ? null : { source: 'src/', files: Number(typescriptFiles) },
     coverage: {
         // how many files the coverage tool actually measured: the page only calls the number
         // real when it knows the size of what was measured, not just the percentage.

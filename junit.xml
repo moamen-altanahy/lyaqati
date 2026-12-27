@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="jest tests" tests="34" failures="0" errors="0" time="3.19">
+  <testsuite name="undefined" errors="0" failures="0" skipped="0" timestamp="2026-12-27T14:19:25" time="2.394" tests="11">
+    <testcase classname=" every response carries the security headers and a request id" name=" every response carries the security headers and a request id" time="0.007">
+    </testcase>
+    <testcase classname=" an incoming request id is echoed back and a malformed one is replaced" name=" an incoming request id is echoed back and a malformed one is replaced" time="0.002">
+    </testcase>
+    <testcase classname=" its own origin is allowed and a foreign origin is not" name=" its own origin is allowed and a foreign origin is not" time="0.005">
+    </testcase>
+    <testcase classname=" a write that is not JSON is refused" name=" a write that is not JSON is refused" time="0.001">
+    </testcase>
+    <testcase classname=" an oversized write is refused instead of buffered" name=" an oversized write is refused instead of buffered" time="0.001">
+    </testcase>
+    <testcase classname=" repeated signups from one client are rate limited with a Retry-After" name=" repeated signups from one client are rate limited with a Retry-After" time="0.001">
+    </testcase>
+    <testcase classname=" the hidden field catches a bot before anything is written" name=" the hidden field catches a bot before anything is written" time="0.001">
+    </testcase>
+    <testcase classname=" ?section= returns one part of a payload and refuses an unknown one" name=" ?section= returns one part of a payload and refuses an unknown one" time="0.005">
+    </testcase>
+    <testcase classname=" the cache tag is stable for the same payload and changes with it" name=" the cache tag is stable for the same payload and changes with it" time="0.002">
+    </testcase>
+    <testcase classname=" the health answer reports the database state instead of always claiming ok" name=" the health answer reports the database state instead of always claiming ok" time="0.001">
+    </testcase>
+    <testcase classname=" the status answer carries the CI block and the live check" name=" the status answer carries the CI block and the live check" time="0.002">
+    </testcase>
+  </testsuite>
+  <testsuite name="undefined" errors="0" failures="0" skipped="0" timestamp="2026-12-27T14:19:28" time="0.298" tests="10">
+    <testcase classname=" the catalogue is the real free-exercise-db set" name=" the catalogue is the real free-exercise-db set" time="0">
+    </testcase>
+    <testcase classname=" a 3-day plan gives three sessions with real exercises" name=" a 3-day plan gives three sessions with real exercises" time="0.001">
+    </testcase>
+    <testcase classname=" every picked exercise matches the chosen equipment and level" name=" every picked exercise matches the chosen equipment and level" time="0.011">
+    </testcase>
+    <testcase classname=" a beginner plan never uses intermediate or expert exercises" name=" a beginner plan never uses intermediate or expert exercises" time="0.005">
+    </testcase>
+    <testcase classname=" goals change sets, reps and rest" name=" goals change sets, reps and rest" time="0.001">
+    </testcase>
+    <testcase classname=" session length is computed from sets, reps and rest plus a warm-up" name=" session length is computed from sets, reps and rest plus a warm-up" time="0">
+    </testcase>
+    <testcase classname=" calories follow the MET formula" name=" calories follow the MET formula" time="0.004">
+    </testcase>
+    <testcase classname=" days out of range and unknown goals are refused" name=" days out of range and unknown goals are refused" time="0.001">
+    </testcase>
+    <testcase classname=" the same seed gives the same plan, a different seed gives a different one" name=" the same seed gives the same plan, a different seed gives a different one" time="0.001">
+    </testcase>
+    <testcase classname=" six days is push/pull/legs twice and no two sessions in a row are identical" name=" six days is push/pull/legs twice and no two sessions in a row are identical" time="0.001">
+    </testcase>
+  </testsuite>
+  <testsuite name="undefined" errors="0" failures="0" skipped="0" timestamp="2026-12-27T14:19:28" time="0.137" tests="13">
+    <testcase classname=" the page has one row per item of the standard, in the client order" name=" the page has one row per item of the standard, in the client order" time="0.003">
+    </testcase>
+    <testcase classname=" every row goes green when every piece of evidence is there" name=" every row goes green when every piece of evidence is there" time="0.001">
+    </testcase>
+    <testcase classname=" row 1 reads Pending when the database does not answer" name=" row 1 reads Pending when the database does not answer" time="0.001">
+    </testcase>
+    <testcase classname=" row 2 goes red on a failing test and Pending without a coverage report" name=" row 2 goes red on a failing test and Pending without a coverage report" time="0.001">
+    </testcase>
+    <testcase classname=" row 3 needs a staging deployment as well as a run" name=" row 3 needs a staging deployment as well as a run" time="0.001">
+    </testcase>
+    <testcase classname=" row 3 names the staging host and warns only where the host sleeps" name=" row 3 names the staging host and warns only where the host sleeps" time="0">
+    </testcase>
+    <testcase classname=" row 4 stays Pending until the refusal and the audit row are proven" name=" row 4 stays Pending until the refusal and the audit row are proven" time="0">
+    </testcase>
+    <testcase classname=" row 5 stays Pending without a load test number" name=" row 5 stays Pending without a load test number" time="0.001">
+    </testcase>
+    <testcase classname=" row 6 needs the restore drill as well as the health check" name=" row 6 needs the restore drill as well as the health check" time="0.001">
+    </testcase>
+    <testcase classname=" row 7 names the documentation that is missing" name=" row 7 names the documentation that is missing" time="0.001">
+    </testcase>
+    <testcase classname=" row 8 states the count and not the file name" name=" row 8 states the count and not the file name" time="0.002">
+    </testcase>
+    <testcase classname=" row 9 names what is missing when the video or the case study is not there" name=" row 9 names what is missing when the video or the case study is not there" time="0.001">
+    </testcase>
+    <testcase classname=" an impossible test triple reads Pending with the reason, never the numbers" name=" an impossible test triple reads Pending with the reason, never the numbers" time="0.001">
+    </testcase>
+  </testsuite>
+</testsuites>

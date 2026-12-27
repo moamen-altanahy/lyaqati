@@ -16,6 +16,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -44,10 +45,16 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
-      - name: Unit tests with coverage
+      - name: Typecheck and build the TypeScript
         run: |
-          npx c8 --reporter=json-summary --reporter=text node --test tests/*.test.js > test.log 2>&1 || { tail -60 test.log; exit 1; }
-          tail -25 test.log
+          set -eo pipefail
+          npm run typecheck
+          npm run build
+      - name: Unit tests (Jest) with coverage
+        run: |
+          set -eo pipefail
+          npx jest --coverage --json --outputFile=test-results.json 2>&1 | tee jest.log
+          node scripts/coverage-report.mjs coverage/coverage-summary.json coverage/coverage-report.json
       - name: Database schema and seed data
         run: |
           npm run db:init --if-present
@@ -64,6 +71,14 @@ jobs:
         run: |
           set -eo pipefail
           node tests/api.e2e.mjs http://127.0.0.1:3000 2>&1 | tee e2e.log
+      - name: Install the browser for the UI suite
+        run: npx playwright install --with-deps chromium
+      - name: Browser suite against its own server
+        run: |
+          set -eo pipefail
+          # Its own server on its own port, started by playwright.config.ts: the browser suite must
+          # not share the write rate limiter with the API suite that just ran.
+          npx playwright test 2>&1 | tee playwright.log
       - name: Load test (p95 budget 2000 ms)
         env:
           LOAD_URL: http://127.0.0.1:3000/api/meta
@@ -100,8 +115,9 @@ jobs:
       - name: Status numbers from this run
         run: |
           node scripts/status-report.mjs \
-            --coverage coverage/coverage-summary.json \
-            --node-test-log test.log \
+            --coverage coverage/coverage-report.json \
+            --playwright playwright-report.json \
+            --typescript "$(find src -name '*.ts' | wc -l)" \
             --load load-results.json \
             --e2e-log e2e.log \
             --drill drill.json \
@@ -115,7 +131,10 @@ jobs:
           name: coverage-and-results
           path: |
             coverage
-            test.log
+            jest.log
+            junit.xml
+            playwright.log
+            playwright-report.json
             e2e.log
             load-results.json
             drill.json

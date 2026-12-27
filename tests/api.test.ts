@@ -1,11 +1,12 @@
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://user:pass@127.0.0.1:5432/lyaqati_test';
-const H = require('../lib/hardening');
-const handler = require('../api/index.js');
+import * as H from '../src/lib/hardening';
+import handlerModule = require('../src/api/index');
+// The handler is typed against Node's real request and response; this suite passes hand-built
+// stand-ins for the parts it touches, so the call sites are typed loosely on purpose.
+const handler = handlerModule as unknown as (req: any, res: any) => Promise<void>;
 
-function fakeRes() {
+// The fakes stand in for the parts of Node's request and response the handler touches.
+function fakeRes(): any {
   const headers = {};
   return {
     headers,
@@ -16,12 +17,12 @@ function fakeRes() {
   };
 }
 
-function fakeReq(over) {
+function fakeReq(over?: any): any {
   // the root now serves the page, so the header tests ask a JSON route instead
   return Object.assign({ method: 'GET', url: '/api/health', headers: {}, socket: { remoteAddress: '10.0.0.1' } }, over || {});
 }
 
-function streamReq(chunks, over) {
+function streamReq(chunks: any, over?: any): any {
   const req = Object.assign({ method: 'POST', url: '/api/signups', headers: { 'content-type': 'application/json' }, socket: { remoteAddress: '10.0.0.2' } }, over || {});
   req[Symbol.asyncIterator] = async function* () { for (const c of chunks) yield Buffer.from(c); };
   return req;
@@ -31,49 +32,49 @@ test('every response carries the security headers and a request id', async () =>
   const res = fakeRes();
   await handler(fakeReq(), res);
   // health answers 200 with a database and 503 without one; either way the headers and the id are there
-  assert.equal(res.statusCode, res.body.ok ? 200 : 503);
-  assert.equal(res.headers['x-content-type-options'], 'nosniff');
-  assert.equal(res.headers['x-frame-options'], 'DENY');
-  assert.equal(res.headers['referrer-policy'], 'no-referrer');
-  assert.match(res.headers['strict-transport-security'], /max-age=/);
-  assert.match(res.headers['content-security-policy'], /frame-ancestors 'none'/);
-  assert.match(res.headers['x-request-id'], /^[0-9a-f]{32}$/);
-  assert.equal(res.body.request_id, res.headers['x-request-id']);
+  expect(res.statusCode).toBe(res.body.ok ? 200 : 503);
+  expect(res.headers['x-content-type-options']).toBe('nosniff');
+  expect(res.headers['x-frame-options']).toBe('DENY');
+  expect(res.headers['referrer-policy']).toBe('no-referrer');
+  expect(res.headers['strict-transport-security']).toMatch(/max-age=/);
+  expect(res.headers['content-security-policy']).toMatch(/frame-ancestors 'none'/);
+  expect(res.headers['x-request-id']).toMatch(/^[0-9a-f]{32}$/);
+  expect(res.body.request_id).toBe(res.headers['x-request-id']);
 });
 
 test('an incoming request id is echoed back and a malformed one is replaced', async () => {
   const echoed = fakeRes();
   await handler(fakeReq({ headers: { 'x-request-id': 'abc-123-XYZ' } }), echoed);
-  assert.equal(echoed.headers['x-request-id'], 'abc-123-XYZ');
+  expect(echoed.headers['x-request-id']).toBe('abc-123-XYZ');
 
   const replaced = fakeRes();
   await handler(fakeReq({ headers: { 'x-request-id': 'no way!' } }), replaced);
-  assert.notEqual(replaced.headers['x-request-id'], 'no way!');
-  assert.match(replaced.headers['x-request-id'], /^[0-9a-f]{32}$/);
+  expect(replaced.headers['x-request-id']).not.toBe('no way!');
+  expect(replaced.headers['x-request-id']).toMatch(/^[0-9a-f]{32}$/);
 });
 
 test('its own origin is allowed and a foreign origin is not', async () => {
   const own = fakeRes();
   await handler(fakeReq({ headers: { origin: 'https://lyaqati.vercel.app' } }), own);
-  assert.equal(own.headers['access-control-allow-origin'], 'https://lyaqati.vercel.app');
-  assert.equal(own.headers.vary, 'Origin');
+  expect(own.headers['access-control-allow-origin']).toBe('https://lyaqati.vercel.app');
+  expect(own.headers.vary).toBe('Origin');
 
   const foreign = fakeRes();
   await handler(fakeReq({ headers: { origin: 'https://evil.example' } }), foreign);
-  assert.equal(foreign.headers['access-control-allow-origin'], undefined);
+  expect(foreign.headers['access-control-allow-origin']).toBe(undefined);
 });
 
 test('a write that is not JSON is refused', async () => {
   const res = fakeRes();
   await handler(streamReq(['{}'], { headers: { 'content-type': 'text/plain' } }), res);
-  assert.equal(res.statusCode, 415);
-  assert.ok(res.body.error);
+  expect(res.statusCode).toBe(415);
+  expect(res.body.error).toBeTruthy();
 });
 
 test('an oversized write is refused instead of buffered', async () => {
   const res = fakeRes();
   await handler(streamReq([JSON.stringify({ email: 'a@b.co', pad: 'x'.repeat(9000) })]), res);
-  assert.equal(res.statusCode, 413);
+  expect(res.statusCode).toBe(413);
 });
 
 test('repeated signups from one client are rate limited with a Retry-After', async () => {
@@ -82,50 +83,50 @@ test('repeated signups from one client are rate limited with a Retry-After', asy
     const res = fakeRes();
     await handler(streamReq(['{}'], { headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.9' } }), res);
     codes.push(res.statusCode);
-    if (res.statusCode === 429) assert.ok(Number(res.headers['retry-after']) > 0);
+    if (res.statusCode === 429) expect(Number(res.headers['retry-after']) > 0).toBeTruthy();
   }
-  assert.equal(codes[0], 400);
-  assert.ok(codes.includes(429), 'expected a 429 inside the run, got ' + codes.join(','));
+  expect(codes[0]).toBe(400);
+  expect(codes.includes(429)).toBeTruthy();
 });
 
 test('the hidden field catches a bot before anything is written', async () => {
   const res = fakeRes();
   await handler(streamReq([JSON.stringify({ email: 'a@b.co', website: 'http://spam.example' })], { headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.44' } }), res);
-  assert.equal(res.statusCode, 400);
-  assert.ok(res.body.error);
+  expect(res.statusCode).toBe(400);
+  expect(res.body.error).toBeTruthy();
 });
 
 test('?section= returns one part of a payload and refuses an unknown one', () => {
   const data = { exercises: 876, equipment: [], levels: [] };
-  assert.deepEqual(H.pickSection(data, 'levels'), { levels: [] });
-  assert.deepEqual(H.pickSection(data, ''), data);
-  assert.throws(() => H.pickSection(data, 'nope'), /unknown section/);
+  expect(H.pickSection(data, 'levels')).toEqual({ levels: [] });
+  expect(H.pickSection(data, '')).toEqual(data);
+  expect(() => H.pickSection(data, 'nope')).toThrow(/unknown section/);
 });
 
 test('the cache tag is stable for the same payload and changes with it', () => {
-  assert.match(H.etag('a'), /^"[0-9a-f]{16}"$/);
-  assert.equal(H.etag('{"a":1}'), H.etag('{"a":1}'));
-  assert.notEqual(H.etag('{"a":1}'), H.etag('{"a":2}'));
+  expect(H.etag('a')).toMatch(/^"[0-9a-f]{16}"$/);
+  expect(H.etag('{"a":1}')).toBe(H.etag('{"a":1}'));
+  expect(H.etag('{"a":1}')).not.toBe(H.etag('{"a":2}'));
 });
 
 test('the health answer reports the database state instead of always claiming ok', async () => {
   const res = fakeRes();
   await handler(fakeReq({ url: '/api/health' }), res);
   // A unit run may or may not have a database; either way the answer must agree with the check.
-  assert.ok(res.body.checks && typeof res.body.checks.db === 'object');
+  expect(res.body.checks && typeof res.body.checks.db === 'object').toBeTruthy();
   if (res.body.checks.db.ok) {
-    assert.equal(res.statusCode, 200);
-    assert.equal(res.body.ok, true);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ok).toBe(true);
   } else {
-    assert.equal(res.statusCode, 503);
-    assert.equal(res.body.ok, false);
+    expect(res.statusCode).toBe(503);
+    expect(res.body.ok).toBe(false);
   }
 });
 
 test('the status answer carries the CI block and the live check', async () => {
   const res = fakeRes();
   await handler(fakeReq({ url: '/api/ops/status' }), res);
-  assert.equal(res.statusCode, 200);
-  assert.ok(res.body.ci && typeof res.body.ci === 'object');
-  assert.ok(['ok', 'degraded'].includes(res.body.live.health));
+  expect(res.statusCode).toBe(200);
+  expect(res.body.ci && typeof res.body.ci === 'object').toBeTruthy();
+  expect(['ok', 'degraded'].includes(res.body.live.health)).toBeTruthy();
 });

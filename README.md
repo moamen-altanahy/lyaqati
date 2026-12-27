@@ -5,6 +5,17 @@ A landing page for a fitness app whose planner actually builds a weekly workout.
 - **Live:** https://moamen-altanahy.github.io/lyaqati/
 - **API:** https://lyaqati.vercel.app/api/meta
 
+[![CI](https://github.com/moamen-altanahy/lyaqati/actions/workflows/ci.yml/badge.svg)](https://github.com/moamen-altanahy/lyaqati/actions/workflows/ci.yml)
+
+**Stack:** TypeScript (strict) · Node 22 · PostgreSQL 16 · Jest · Playwright
+**Tests:** 34 unit tests under Jest, 16 API end-to-end checks and 8 Playwright browser tests run on every push. The badge is the latest CI run; the app's own [/status](https://lyaqati.vercel.app/status) page prints the counts from that run.
+
+## Layout
+
+- `src/` — the TypeScript source: `src/lib/` (planner maths, hardening, logging, status page), `src/api/` (the routes the host deploys), `src/server.ts`, `src/ui.ts`.
+- `npm run build` compiles `src/` to the paths the app and the host already use (`lib/`, `api/`, `ui.js`, `server.js`), so the routing and the static output do not change.
+- `tests/` — Jest unit suites (`*.test.ts`), the API end-to-end suite (`api.e2e.mjs`) and the browser suite (`e2e/web.spec.ts`).
+
 ## What it does
 
 1. **Planner** — goal (strength, muscle, fat loss, general fitness), level, 2–6 days, equipment chips, exercises per session, body weight.
