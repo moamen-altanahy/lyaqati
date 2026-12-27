@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-27T14:54:09.230Z",
-  "commit": "f27a0f6349679ebf6f91c506687f8c6cc365f51c",
+  "generatedAt": "2026-12-27T14:59:40.143Z",
+  "commit": "f5b68d915e110dd04c1d18df09505ac09ab4d93e",
   "branch": "main",
-  "runId": "52125835408",
-  "runUrl": "https://github.com/moamen-altanahy/lyaqati/actions/runs/52125835408",
+  "runId": "52126490532",
+  "runUrl": "https://github.com/moamen-altanahy/lyaqati/actions/runs/52126490532",
   "tests": {
     "unit": 34,
     "integration": 0,
@@ -26,18 +26,18 @@
   },
   "coverage": {
     "files": 4,
-    "statements": 69.06,
+    "statements": 69.15,
     "branches": 59.62,
     "functions": 65.11,
-    "lines": 70.67
+    "lines": 70.77
   },
   "load": {
-    "p95Ms": 31.9,
+    "p95Ms": 29.4,
     "requests": 200,
     "errors": 0,
     "samples": 200,
     "minSamples": 30,
-    "warmupMs": 57.3,
+    "warmupMs": 52.2,
     "note": null
   },
   "security": {
@@ -56,7 +56,7 @@
   "staging": "https://lyaqati-staging.vercel.app",
   "errors24h": {
     "count": 0,
-    "measuredAt": "2026-12-27T14:54:09.230Z",
+    "measuredAt": "2026-12-27T14:59:40.143Z",
     "source": "https://lyaqati.vercel.app/api/ops/status"
   },
   "whatsNew": [
