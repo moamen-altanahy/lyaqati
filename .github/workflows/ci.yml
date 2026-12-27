@@ -214,5 +214,10 @@ jobs:
               } >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
+            # A deploy failure nobody can read is a failure nobody can fix: print the tail and put
+            # it on the run page as an annotation.
+            echo "--- vercel deploy output (last 60 lines) ---"
+            tail -60 /tmp/deploy.log || true
+            echo "::error::the deploy failed: $(tail -3 /tmp/deploy.log | tr '\n' ' ' | cut -c1-400)"
             exit "$code"
           fi
