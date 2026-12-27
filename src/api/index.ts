@@ -165,12 +165,17 @@ async function health(res: ApiResponse, rid: string): Promise<void> {
 }
 
 // The numbers on /status come from status.json, which CI writes from the run's own output.
-// Read from the repository root at request time: the compiled file sits one level up from the
-// source it came from, so a relative import of status.json would point outside the project.
+// The status record, bundled with the function at build time: the host traces this require and
+// ships the file. Reading it from disk is the fallback for a checkout that has not been built.
 const ROOT = repoRoot();
 function ciStatus(): Record<string, unknown> {
-  try { return JSON.parse(fs.readFileSync(nodePath.join(ROOT, 'status.json'), 'utf8')) as Record<string, unknown>; }
-  catch (e) { return { generated: false, note: 'written by CI, never by hand' }; }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    return require('../status.json') as Record<string, unknown>;
+  } catch (e) {
+    try { return JSON.parse(fs.readFileSync(nodePath.join(ROOT, 'status.json'), 'utf8')) as Record<string, unknown>; }
+    catch (e2) { return { generated: false, note: 'written by CI, never by hand' }; }
+  }
 }
 
 async function opsStatus(res: ApiResponse, rid: string): Promise<void> {
