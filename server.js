@@ -11,7 +11,10 @@ const node_path_1 = __importDefault(require("node:path"));
 const handler = require("./api/index");
 const statusPage = require("./api/status-page");
 const demoPage = require("./api/demo-page");
-const STATIC = { '/': 'index.html', '/ui.js': 'ui.js', '/styles.css': 'styles.css', '/favicon.ico': 'favicon.ico' };
+const STATIC = { '/': 'index.html', '/ui.js': 'ui.js', '/styles.css': 'styles.css', '/favicon.ico': 'favicon.ico',
+    // the deployed function answers /status.json; the dev server has to answer it too, or the page's
+    // own chip cannot read the run it publishes
+    '/status.json': 'status.json' };
 const PAGES = { '/status': statusPage, '/demo': demoPage };
 const PORT = process.env.PORT || 3000;
 node_http_1.default.createServer((req, res) => {
@@ -27,7 +30,8 @@ node_http_1.default.createServer((req, res) => {
         return res.end('not found');
     }
     const type = file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css'
-        : file.endsWith('.ico') ? 'image/x-icon' : 'text/html';
+        : file.endsWith('.ico') ? 'image/x-icon'
+        : file.endsWith('.json') ? 'application/json' : 'text/html';
     res.setHeader('Content-Type', type + '; charset=utf-8');
     node_fs_1.default.createReadStream(node_path_1.default.join(__dirname, file)).pipe(res);
 }).listen(PORT, () => console.log('lyaqati on http://localhost:' + PORT));
