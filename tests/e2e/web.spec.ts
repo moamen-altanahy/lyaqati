@@ -91,3 +91,22 @@ test('the status page carries the nine rows and the demo page answers with the l
   await probe.click();
   await expect(page.locator('pre').first()).not.toHaveText('not run yet');
 });
+
+test('the what-changed chip reads its count from the app status file', async ({ page }) => {
+  // The chip used to carry a number typed into the page, and it drifted from the real count. It now
+  // reads status.json, so this asserts the two agree rather than that a particular number appears.
+  const record = await (await page.request.get('/status.json')).json();
+  const tests = record.tests ?? record.ci?.tests;
+  expect(tests?.total).toBeGreaterThan(0);
+
+  await page.goto('/');
+  const chip = page.locator('[data-upgrade-badge] button');
+  await expect(chip).toContainText(`${tests.total} tests`);
+});
+
+test('the favicon the browser asks for is a real file', async ({ page }) => {
+  const response = await page.request.get('/favicon.ico');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('icon');
+  expect((await response.body()).length).toBeGreaterThan(200);
+});
